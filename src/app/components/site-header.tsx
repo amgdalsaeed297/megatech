@@ -1,23 +1,16 @@
 import Link from "next/link";
-import { GraduationCap, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
+import { SiteBrand } from "@/app/components/site-brand";
 
 export function SiteHeader() {
   return (
     <header className="site-header" dir="rtl">
       <div className="container header-inner">
-        <Link className="brand" href="/" aria-label="منصة الأستاذ أبو أنس - الرئيسية">
-          <span className="brand-mark">
-            <GraduationCap size={23} strokeWidth={1.8} />
-          </span>
-          <span className="brand-copy">
-            <strong>الأستاذ أبو أنس</strong>
-            <small>الرياضيات ببساطة</small>
-          </span>
-        </Link>
+        <SiteBrand subtitle="برمجة • روبوتات • ذكاء اصطناعي" />
         <nav className="main-nav" aria-label="التنقل الرئيسي">
-          <Link href="/#courses">الدورات</Link>
-          <Link href="/#features">مميزات المنصة</Link>
-          <Link href="/#about">عن الأستاذ</Link>
+          <Link href="/courses">الدورات</Link>
+          <Link href="/#features">مسارات التعلّم</Link>
+          <Link href="/#about">عن MEGA TECH</Link>
           <Link href="/#contact">تواصل معنا</Link>
         </nav>
         <div className="header-actions">

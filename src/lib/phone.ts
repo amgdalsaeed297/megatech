@@ -32,5 +32,5 @@ export function normalizePhone(input: string) {
 }
 
 export function getStudentLoginEmail(phone: string) {
-  return `student-${phone.replace(/\D/g, "")}@students.abo-anas.invalid`;
+  return `student-${phone.replace(/\D/g, "")}@students.mega-tech.invalid`;
 }

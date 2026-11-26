@@ -28,9 +28,9 @@ type Enrollment = {
 };
 
 const gradeLabels: Record<string, string> = {
-  first_secondary: "الأول الثانوي",
-  second_secondary: "الثاني الثانوي",
-  third_secondary: "الثالث الثانوي",
+  beginner: "مبتدئ",
+  intermediate: "متوسط",
+  advanced: "متقدم",
 };
 
 const enrollmentLabels: Record<Enrollment["status"], string> = {
@@ -88,7 +88,7 @@ export default async function CourseStudentsPage({ params, searchParams }: Props
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>إدارة الدورة</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>إدارة الدورة</small></span>
         </Link>
         <div className="topbar-links">
           <Link href="/admin/courses">إدارة الدورات</Link>
@@ -100,7 +100,7 @@ export default async function CourseStudentsPage({ params, searchParams }: Props
           <div>
             <Link className="back-link" href="/admin/courses"><ArrowRight size={15} /> الدورات</Link>
             <h1>طلاب دورة {course.title}</h1>
-            <p>أضف طالبًا نشطًا من {gradeLabels[course.grade_level] ?? "الصف الدراسي"} إلى الدورة.</p>
+            <p>أضف متعلمًا نشطًا من مستوى {gradeLabels[course.grade_level] ?? "التعلّم المناسب"} إلى الدورة.</p>
           </div>
           <span className="status-pill"><Users size={14} /> {enrollments.filter(({ status }) => status === "active").length} طالب مسجل</span>
         </div>
@@ -117,7 +117,7 @@ export default async function CourseStudentsPage({ params, searchParams }: Props
             <form className="course-editor" action={addStudentToCourse}>
               <input type="hidden" name="course_id" value={course.id} />
               <label className="form-field">
-                <span>الطالب — الحسابات النشطة المطابقة للصف فقط</span>
+                <span>المتعلم — الحسابات النشطة المطابقة للمستوى فقط</span>
                 <select name="student_id" required defaultValue="">
                   <option value="" disabled>اختر طالبًا</option>
                   {eligibleStudents.map((student) => {

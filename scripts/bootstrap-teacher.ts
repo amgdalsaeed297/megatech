@@ -44,7 +44,7 @@ async function main() {
       full_name: fullName,
       email,
       parent_phone: phone,
-      grade_level: "first_secondary",
+      grade_level: "beginner",
     },
   });
 

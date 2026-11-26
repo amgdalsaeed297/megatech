@@ -1,11 +1,14 @@
 "use server";
 
 import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentProfile } from "@/lib/auth";
 import { getStudentLoginEmail, normalizePhone } from "@/lib/phone";
+import { getVideoEmbedUrl } from "@/lib/video-embeds";
+import { isMissingColumnError } from "@/lib/supabase/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const statusSchema = z.object({
@@ -31,7 +34,16 @@ const courseSchema = z.object({
   id: z.union([z.literal(""), z.uuid()]),
   title: z.string().trim().min(3, "عنوان الدورة قصير جدًا.").max(120),
   description: z.string().trim().max(2000),
-  grade_level: z.enum(["first_secondary", "second_secondary", "third_secondary"]),
+  category: z.enum(["programming", "robotics", "artificial_intelligence"]),
+  grade_level: z.enum([
+    "beginner",
+    "intermediate",
+    "advanced",
+    "first_secondary",
+    "second_secondary",
+    "third_secondary",
+  ]),
+  cover_path: z.string().trim().max(512).default(""),
   status: z.enum(["draft", "published", "archived"]),
   is_public: z.boolean(),
 });
@@ -47,17 +59,6 @@ const lessonSchema = z.object({
   pdf_path: z.string().trim().max(260).default(""),
   is_published: z.boolean(),
 });
-
-function isSupportedVideoUrl(value: string) {
-  if (!value) return true;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" &&
-      ["youtube.com", "www.youtube.com", "youtu.be", "vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(url.hostname);
-  } catch {
-    return false;
-  }
-}
 
 async function requireActiveSuperAdmin() {
   const actor = await getCurrentProfile();
@@ -82,6 +83,51 @@ async function requireActiveCourseManager() {
     throw new Error("لا تملك صلاحية إدارة الدورات.");
   }
   return actor;
+}
+
+export async function uploadCourseCover(formData: FormData) {
+  await requireActiveCourseManager();
+
+  const file = formData.get("cover");
+  if (!(file instanceof File)) {
+    return { error: "اختر صورة للدورة." };
+  }
+
+  const supportedTypes: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+  };
+  const extension = supportedTypes[file.type];
+  if (!extension) {
+    return { error: "اختر صورة بصيغة JPG أو PNG أو WebP." };
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return { error: "الحد الأقصى لحجم صورة الدورة 5 ميجابايت." };
+  }
+
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!serviceRoleKey || !supabaseUrl) {
+    return { error: "إعداد رفع الصور غير مكتمل. أضف SUPABASE_SERVICE_ROLE_KEY إلى متغيرات الخادم." };
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const objectPath = `${randomUUID()}.${extension}`;
+  const { error } = await adminClient.storage
+    .from("course-covers")
+    .upload(objectPath, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (error) {
+    return { error: `تعذر رفع الصورة: ${error.message}` };
+  }
+  return { path: objectPath };
 }
 
 async function requireActiveStudentReviewer() {
@@ -368,14 +414,33 @@ export async function saveCourse(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   const { id, ...course } = parsed.data;
   const courseData = { ...course, price: 0 };
+  const legacyCourseData = {
+    title: course.title,
+    description: course.description,
+    grade_level: course.grade_level,
+    cover_path: course.cover_path,
+    price: 0,
+    status: course.status,
+    is_public: course.is_public,
+  };
+  let legacySchema = false;
 
   if (id) {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("courses")
       .update(courseData)
       .eq("id", id)
       .select("id")
       .maybeSingle();
+    if (error && isMissingColumnError(error, "category")) {
+      legacySchema = true;
+      ({ data, error } = await supabase
+        .from("courses")
+        .update(legacyCourseData)
+        .eq("id", id)
+        .select("id")
+        .maybeSingle());
+    }
     if (error) {
       throw new Error(`تعذر حفظ الدورة: ${error.message}`);
     }
@@ -383,9 +448,15 @@ export async function saveCourse(formData: FormData) {
       throw new Error("لم يتم العثور على الدورة المطلوبة.");
     }
   } else {
-    const { error } = await supabase
+    let { error } = await supabase
       .from("courses")
       .insert({ ...courseData, created_by: actor.id });
+    if (error && isMissingColumnError(error, "category")) {
+      legacySchema = true;
+      ({ error } = await supabase
+        .from("courses")
+        .insert({ ...legacyCourseData, created_by: actor.id }));
+    }
     if (error) {
       throw new Error(`تعذر إنشاء الدورة: ${error.message}`);
     }
@@ -394,7 +465,7 @@ export async function saveCourse(formData: FormData) {
   updateTag("public-courses");
   revalidatePath("/");
   revalidatePath("/admin/courses");
-  redirect("/admin/courses?saved=1");
+  redirect(`/admin/courses?saved=1${legacySchema ? "&legacy=1" : ""}`);
 }
 
 export async function archiveCourse(formData: FormData) {
@@ -501,8 +572,8 @@ export async function saveLesson(formData: FormData) {
   if (!parsed.success) {
     throw new Error(parsed.error.issues[0]?.message ?? "بيانات الدرس غير صالحة.");
   }
-  if (!isSupportedVideoUrl(parsed.data.video_url)) {
-    throw new Error("رابط الفيديو يجب أن يكون HTTPS من YouTube أو Vimeo.");
+  if (parsed.data.video_url && !getVideoEmbedUrl(parsed.data.video_url)) {
+    redirect(`/admin/courses/${parsed.data.course_id}/lessons?videoError=1`);
   }
 
   await requireActiveCourseManager();
@@ -557,7 +628,7 @@ export async function saveLesson(formData: FormData) {
   } else {
     const sectionTitle = parsed.data.section_title.trim();
     if (sectionTitle.length < 2) {
-      throw new Error("اكتب اسم القسم الجديد.");
+      redirect(`/admin/courses/${course.id}/lessons?sectionError=1`);
     }
     const { count, error: countError } = await supabase
       .from("course_sections")
@@ -701,7 +772,7 @@ export async function addStudentToCourse(formData: FormData) {
 
   const studentDetails = Array.isArray(student.students) ? student.students[0] : student.students;
   if (!studentDetails || studentDetails.grade_level !== course.grade_level) {
-    throw new Error("صف الطالب لا يطابق الصف الدراسي للدورة.");
+    throw new Error("مستوى المتعلم لا يطابق مستوى الدورة.");
   }
 
   const { data: existingEnrollment, error: enrollmentCheckError } = await supabase
@@ -819,7 +890,7 @@ export async function publishAnnouncement(formData: FormData) {
     audience: z.enum(["all", "grade", "student"]),
     grade_level: z.union([
       z.literal(""),
-      z.enum(["first_secondary", "second_secondary", "third_secondary"]),
+      z.enum(["beginner", "intermediate", "advanced"]),
     ]),
     target_student_id: z.union([z.literal(""), z.uuid()]),
   }).safeParse(Object.fromEntries(formData));
@@ -827,7 +898,7 @@ export async function publishAnnouncement(formData: FormData) {
     throw new Error(parsed.error.issues[0]?.message ?? "بيانات الإعلان غير صالحة.");
   }
   if (parsed.data.audience === "grade" && !parsed.data.grade_level) {
-    throw new Error("اختر الصف الدراسي المستهدف.");
+    throw new Error("اختر مستوى التعلّم المستهدف.");
   }
   if (parsed.data.audience === "student" && !parsed.data.target_student_id) {
     throw new Error("اختر الطالب المستهدف.");

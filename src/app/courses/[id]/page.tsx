@@ -8,6 +8,7 @@ import { StatusActionButton } from "@/app/components/status-action-button";
 import { getWhatsAppContactUrl, WhatsAppIcon } from "@/app/components/whatsapp-contact";
 import { requireActiveStudent } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getVideoEmbedUrl } from "@/lib/video-embeds";
 
 export const metadata: Metadata = { title: "دروس الدورة" };
 export const instant = false;
@@ -32,27 +33,6 @@ type Attachment = {
   storage_path: string;
 };
 type Progress = { lesson_id: string; completed_at: string | null };
-function videoEmbedUrl(value: string) {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:") return null;
-    if (["youtube.com", "www.youtube.com"].includes(url.hostname)) {
-      const id = url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.split("/").filter(Boolean).at(-1);
-      return id && /^[\w-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
-    }
-    if (url.hostname === "youtu.be") {
-      const id = url.pathname.slice(1).split("/")[0];
-      return /^[\w-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
-    }
-    if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(url.hostname)) {
-      const id = url.pathname.split("/").filter(Boolean).find((part) => /^\d+$/.test(part));
-      return id ? `https://player.vimeo.com/video/${id}` : null;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
 export default async function CourseLessonsPage({ params }: Props) {
   const { id } = await params;
@@ -66,7 +46,7 @@ export default async function CourseLessonsPage({ params }: Props) {
   if (courseError) throw new Error(`تعذر تحميل الدورة: ${courseError.message}`);
   if (enrollmentError) throw new Error(`تعذر التحقق من تسجيل الدورة: ${enrollmentError.message}`);
   if (!course) notFound();
-  if (studentError) throw new Error(`تعذر التحقق من الصف الدراسي: ${studentError.message}`);
+  if (studentError) throw new Error(`تعذر التحقق من مستوى المتعلم: ${studentError.message}`);
   if (!studentDetails || studentDetails.grade_level !== course.grade_level) notFound();
 
   if (enrollment?.status !== "active") {
@@ -87,7 +67,7 @@ export default async function CourseLessonsPage({ params }: Props) {
         <header className="dashboard-topbar">
           <Link className="brand" href="/">
             <span className="brand-mark"><GraduationCap size={22} /></span>
-            <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>الدورات التعليمية</small></span>
+            <span className="brand-copy"><strong>MEGA TECH</strong><small>الدورات التعليمية</small></span>
           </Link>
           <div className="topbar-links"><Link href="/dashboard">لوحة الطالب</Link><LogoutButton /></div>
         </header>
@@ -176,7 +156,7 @@ export default async function CourseLessonsPage({ params }: Props) {
   }
   const securedLessons = lessons.map((lesson) => {
     const videoEmbed = lesson.video_path?.startsWith("https://")
-      ? videoEmbedUrl(lesson.video_path)
+      ? getVideoEmbedUrl(lesson.video_path)
       : null;
     const videoUrl = lesson.video_path && !lesson.video_path.startsWith("https://")
       ? signedUrls.get(lesson.video_path) ?? null
@@ -197,7 +177,7 @@ export default async function CourseLessonsPage({ params }: Props) {
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>مساحة الطالب</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>مساحة الطالب</small></span>
         </Link>
         <div className="topbar-links">
           <Link href="/dashboard">لوحة الطالب</Link>
@@ -236,21 +216,31 @@ export default async function CourseLessonsPage({ params }: Props) {
                         </div>
                         {completed.has(lesson.id) && <span className="completed-mark"><CheckCircle2 size={17} /> مكتمل</span>}
                       </div>
-                      {lesson.videoUrl && (
-                        <video className="lesson-video" controls preload="metadata" controlsList="nodownload" src={lesson.videoUrl}>
-                          متصفحك لا يدعم تشغيل الفيديو.
-                        </video>
-                      )}
-                      {lesson.videoEmbed && (
-                        <iframe
-                          className="lesson-embed"
-                          src={lesson.videoEmbed}
-                          title={lesson.title}
-                          loading="lazy"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                        />
+                      {(lesson.videoUrl || lesson.videoEmbed) && (
+                        <div className={`lesson-video-frame${lesson.videoEmbed?.startsWith("https://drive.google.com/") ? " lesson-video-frame-drive" : ""}`}>
+                          {lesson.videoUrl && (
+                            <video className="lesson-video" controls preload="metadata" controlsList="nodownload" src={lesson.videoUrl}>
+                              متصفحك لا يدعم تشغيل الفيديو.
+                            </video>
+                          )}
+                          {lesson.videoEmbed && (
+                            <iframe
+                              className="lesson-embed"
+                              src={lesson.videoEmbed}
+                              title={lesson.title}
+                              loading="lazy"
+                              referrerPolicy="strict-origin-when-cross-origin"
+                              allow="encrypted-media; picture-in-picture; fullscreen"
+                              allowFullScreen
+                            />
+                          )}
+                          <div className="lesson-video-watermark" aria-hidden="true">
+                            <span>MEGA TECH · {student.full_name}</span>
+                            <span>MEGA TECH · {student.full_name}</span>
+                            <span>MEGA TECH · {student.full_name}</span>
+                            <span>MEGA TECH · {student.full_name}</span>
+                          </div>
+                        </div>
                       )}
                       {lesson.attachments.length > 0 && (
                         <div className="lesson-attachments">

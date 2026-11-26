@@ -10,7 +10,7 @@ create table public.student_signup_requests (
     or parent_phone ~ '^\+9715[024568][0-9]{7}$'
   ),
   grade_level text not null check (
-    grade_level in ('first_secondary', 'second_secondary', 'third_secondary')
+    grade_level in ('beginner', 'intermediate', 'advanced')
   ),
   status text not null default 'pending' check (
     status in ('pending', 'approved', 'rejected')
@@ -61,7 +61,7 @@ begin
     coalesce(nullif(metadata ->> 'full_name', ''), 'طالب جديد'),
     coalesce(nullif(new.phone, ''), nullif(metadata ->> 'phone', ''), ''),
     case
-      when new.email like '%@students.abo-anas.invalid' then null
+      when new.email like '%@students.mega-tech.invalid' then null
       else coalesce(nullif(new.email, ''), nullif(metadata ->> 'email', ''))
     end,
     'student',
@@ -72,7 +72,7 @@ begin
   values (
     new.id,
     coalesce(nullif(metadata ->> 'parent_phone', ''), ''),
-    coalesce(nullif(metadata ->> 'grade_level', ''), 'first_secondary')
+    coalesce(nullif(metadata ->> 'grade_level', ''), 'beginner')
   );
   return new;
 end;

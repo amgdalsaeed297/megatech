@@ -37,7 +37,7 @@ export default async function EnrollmentRequestsPage() {
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>إدارة المنصة</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>إدارة المنصة</small></span>
         </Link>
         <div className="topbar-links"><Link href="/admin">لوحة الإدارة</Link><LogoutButton /></div>
       </header>

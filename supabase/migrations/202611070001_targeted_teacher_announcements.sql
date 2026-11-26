@@ -17,7 +17,7 @@ begin
   end if;
   if length(trim(target_title)) not between 3 and 120
     or length(trim(target_body)) not between 3 and 4000
-    or (target_grade_level is not null and target_grade_level not in ('first_secondary', 'second_secondary', 'third_secondary'))
+    or (target_grade_level is not null and target_grade_level not in ('beginner', 'intermediate', 'advanced'))
     or (target_grade_level is not null and target_profile_id is not null) then
     raise exception 'Announcement details are invalid';
   end if;

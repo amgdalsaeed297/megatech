@@ -37,7 +37,7 @@ async function main() {
     user_metadata: {
       full_name: fullName,
       parent_phone: phone,
-      grade_level: "first_secondary",
+      grade_level: "beginner",
     },
   });
 

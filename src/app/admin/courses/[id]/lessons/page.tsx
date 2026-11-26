@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, GraduationCap, Play, Plus } from "lucide-react";
 import { hideLesson, saveLesson } from "@/app/actions/admin";
 import { CourseFileUpload } from "@/app/components/course-file-upload";
+import { LessonSectionFields } from "@/app/components/lesson-section-fields";
 import { LogoutButton } from "@/app/components/logout-button";
 import { StatusActionButton } from "@/app/components/status-action-button";
 import { requireStaff } from "@/lib/auth";
@@ -13,7 +14,7 @@ export const instant = false;
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string; hidden?: string }>;
+  searchParams: Promise<{ saved?: string; hidden?: string; videoError?: string; sectionError?: string }>;
 };
 
 type Section = {
@@ -70,7 +71,7 @@ export default async function AdminLessonsPage({ params, searchParams }: Props) 
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>إدارة المحتوى</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>إدارة المحتوى</small></span>
         </Link>
         <div className="topbar-links">
           <Link href="/admin/courses">إدارة الدورات</Link>
@@ -91,25 +92,21 @@ export default async function AdminLessonsPage({ params, searchParams }: Props) 
             {query.saved === "1" ? "تم حفظ الدرس بنجاح." : "تم إخفاء الدرس عن الطلاب."}
           </p>
         )}
+        {query.videoError === "1" && (
+          <p className="upload-error" role="alert">
+            استخدم رابط فيديو صالحًا من YouTube أو Google Drive أو Vimeo.
+          </p>
+        )}
         <section className="dashboard-panel new-course-panel">
           <h2><Plus size={18} /> إضافة درس</h2>
           <form className="course-editor" action={saveLesson}>
             <input type="hidden" name="course_id" value={course.id} />
-            <div className="course-fields-grid">
-              <label className="form-field">
-                <span>القسم</span>
-                <select name="section_id" defaultValue="">
-                  <option value="">إنشاء قسم جديد</option>
-                  {typedSections.map((section) => (
-                    <option key={section.id} value={section.id}>{section.title}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-field">
-                <span>اسم القسم الجديد عند الحاجة</span>
-                <input name="section_title" maxLength={120} placeholder="مثال: الوحدة الأولى" />
-              </label>
-            </div>
+            <LessonSectionFields sections={typedSections} />
+            {query.sectionError === "1" && (
+              <p className="upload-error" role="alert">
+                اكتب اسم القسم الجديد أو اختر قسمًا موجودًا.
+              </p>
+            )}
             <label className="form-field">
               <span>عنوان الدرس</span>
               <input name="title" minLength={3} maxLength={160} required />
@@ -118,12 +115,14 @@ export default async function AdminLessonsPage({ params, searchParams }: Props) 
               <span>وصف الدرس</span>
               <textarea name="description" rows={3} maxLength={4000} />
             </label>
-            <CourseFileUpload courseId={course.id} kind="video" />
             <label className="form-field">
-              <span>أو رابط YouTube/Vimeo آمن (اختياري)</span>
-              <input name="video_url" type="url" placeholder="https://www.youtube.com/watch?v=..." />
+              <span>رابط فيديو من YouTube أو Google Drive أو Vimeo</span>
+              <input name="video_url" type="url" placeholder="https://drive.google.com/file/d/…/view" />
+              <small className="muted-text">
+                YouTube: استخدم رابطًا غير مدرج مع السماح بالتضمين. Drive: شارك كرابط عارض وعطّل التنزيل والطباعة والنسخ.
+              </small>
             </label>
-            <CourseFileUpload courseId={course.id} kind="pdf" />
+            <CourseFileUpload courseId={course.id} />
             <label className="course-public-toggle">
               <input type="checkbox" name="is_published" />
               <span>نشر الدرس للطلاب المسجلين الآن</span>

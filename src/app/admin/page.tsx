@@ -43,9 +43,9 @@ const statusLabels: Record<StudentRequest["status"], string> = {
 };
 
 const gradeLabels: Record<string, string> = {
-  first_secondary: "الأول الثانوي",
-  second_secondary: "الثاني الثانوي",
-  third_secondary: "الثالث الثانوي",
+  beginner: "مبتدئ",
+  intermediate: "متوسط",
+  advanced: "متقدم",
 };
 
 export default async function AdminPage({
@@ -95,10 +95,10 @@ export default async function AdminPage({
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>{admin.role === "teacher" ? "لوحة المدرّس" : "لوحة الإدارة"}</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>{admin.role === "teacher" ? "مساحة المدرّس" : "لوحة الإدارة"}</small></span>
         </Link>
         <div className="topbar-links">
-          <span>{admin.full_name}</span>
+          <span>{admin.role === "teacher" ? "فريق MEGA TECH" : "إدارة MEGA TECH"}</span>
           <Link href="/admin/courses">إدارة الدورات</Link>
           <Link href="/admin/announcements">إرسال الإشعارات</Link>
           {admin.role === "super_admin" && (
@@ -142,7 +142,7 @@ export default async function AdminPage({
                     <th>الطالب</th>
                     <th>هاتف الطالب</th>
                     <th>هاتف ولي الأمر</th>
-                    <th>الصف</th>
+                    <th>المستوى</th>
                     <th>تاريخ الطلب</th>
                     <th>مراجعة الطلب</th>
                   </tr>

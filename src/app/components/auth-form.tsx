@@ -11,9 +11,9 @@ type Props = {
 };
 
 const gradeLabels: Record<string, string> = {
-  first_secondary: "الصف الأول الثانوي",
-  second_secondary: "الصف الثاني الثانوي",
-  third_secondary: "الصف الثالث الثانوي",
+  beginner: "مبتدئ — أبدأ من الأساسيات",
+  intermediate: "متوسط — عندي معرفة أولية",
+  advanced: "متقدم — أريد تطوير مشاريعي",
 };
 
 export function AuthForm({ mode }: Props) {
@@ -25,19 +25,19 @@ export function AuthForm({ mode }: Props) {
     <form className="auth-form" action={formAction} noValidate>
       {isSignup && (
         <label className="form-field">
-          <span>الاسم بالكامل</span>
-          <input name="full_name" autoComplete="name" placeholder="الاسم الثلاثي" required />
+          <span>اسمك بالكامل</span>
+          <input name="full_name" autoComplete="name" placeholder="الاسم بالكامل" required />
           {state?.errors?.full_name?.[0] && <small className="field-error">{state.errors.full_name[0]}</small>}
         </label>
       )}
       <label className="form-field">
-        <span>{isSignup ? "رقم هاتف الطالب" : "رقم الهاتف أو بريد المدرّس"}</span>
+        <span>{isSignup ? "رقم هاتفك" : "رقم الهاتف أو البريد الإلكتروني"}</span>
         <input
           name="phone"
           type={isSignup ? "tel" : "text"}
           inputMode={isSignup ? "tel" : "text"}
           autoComplete={isSignup ? "tel" : "username"}
-          placeholder={isSignup ? "مصري 01xxxxxxxxx أو إماراتي 05xxxxxxxx" : "رقم هاتف الطالب أو المدرّس، أو بريد المدرّس"}
+          placeholder={isSignup ? "رقم هاتف مصري 01xxxxxxxxx أو إماراتي 05xxxxxxxx" : "رقم الهاتف أو البريد الإلكتروني"}
           required
         />
         {state?.errors?.phone?.[0] && <small className="field-error">{state.errors.phone[0]}</small>}
@@ -45,14 +45,14 @@ export function AuthForm({ mode }: Props) {
       {isSignup && (
         <>
           <label className="form-field">
-            <span>رقم هاتف ولي الأمر</span>
+            <span>رقم هاتف ولي الأمر أو جهة التواصل</span>
             <input name="parent_phone" type="tel" inputMode="tel" placeholder="مصر 01xxxxxxxxx أو الإمارات 05xxxxxxxx" required />
             {state?.errors?.parent_phone?.[0] && <small className="field-error">{state.errors.parent_phone[0]}</small>}
           </label>
           <label className="form-field">
-            <span>الصف الدراسي</span>
+            <span>مستواك في البرمجة</span>
             <select name="grade_level" defaultValue="" required>
-              <option value="" disabled>اختر صفك الدراسي</option>
+              <option value="" disabled>اختر المستوى الأقرب لك</option>
               {Object.entries(gradeLabels).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}

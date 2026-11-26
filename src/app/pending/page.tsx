@@ -33,13 +33,14 @@ const statusContent = {
 
 export default async function PendingPage({ searchParams }: Props) {
   const query = await searchParams;
+  const isNewSubmission = query.submitted === "1";
   if (!isSupabaseConfigured()) {
     redirect("/login");
   }
 
   const profile = await getCurrentProfile();
 
-  if (profile?.status === "active") {
+  if (!isNewSubmission && profile?.status === "active") {
     redirect(profile.role === "student" ? "/dashboard" : "/admin");
   }
 
@@ -47,11 +48,10 @@ export default async function PendingPage({ searchParams }: Props) {
     ? profile.status
     : "pending";
   const content = statusContent[status];
-  const isNewSubmission = query.submitted === "1" && status === "pending";
   const Icon = isNewSubmission ? CheckCircle2 : content.icon;
-  const whatsappMessage = profile
-    ? `السلام عليكم، أنا ${profile.full_name}، أرسلت طلب إنشاء حساب في منصة الأستاذ أبو أنس. رقم الهاتف: ${profile.phone}. أرجو مراجعة الحساب وتفعيله.`
-    : "السلام عليكم، أرسلت طلب إنشاء حساب طالب في منصة الأستاذ أبو أنس. أرجو مراجعة بياناتي وتفعيل الحساب.";
+  const whatsappMessage = profile && !isNewSubmission
+    ? `السلام عليكم، أنا ${profile.full_name}، أرسلت طلب إنشاء حساب في منصة MEGA TECH. رقم الهاتف: ${profile.phone}. أرجو مراجعة الحساب وتفعيله.`
+    : "السلام عليكم، أرسلت طلب إنشاء حساب طالب في منصة MEGA TECH. أرجو مراجعة بياناتي وتفعيل الحساب.";
   const whatsappUrl = getWhatsAppContactUrl(whatsappMessage);
 
   return (
@@ -60,7 +60,7 @@ export default async function PendingPage({ searchParams }: Props) {
         <span className="status-icon"><Icon size={28} /></span>
         <h1>{isNewSubmission ? "تم استلام طلب التسجيل" : content.title}</h1>
         <p>{content.body}</p>
-        {profile ? (
+        {profile && !isNewSubmission ? (
           <p style={{ marginTop: 10 }}>
             الحساب: {profile.full_name}
             {profile.role === "student" && profile.status === "pending" ? ` · ${profile.phone}` : ""}

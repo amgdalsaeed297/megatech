@@ -28,7 +28,7 @@ create table public.profiles (
 create table public.students (
   profile_id uuid primary key references public.profiles (id) on delete cascade,
   parent_phone text not null,
-  grade_level text not null check (grade_level in ('first_secondary', 'second_secondary', 'third_secondary')),
+  grade_level text not null check (grade_level in ('beginner', 'intermediate', 'advanced')),
   points integer not null default 0 check (points >= 0),
   created_at timestamptz not null default now()
 );
@@ -37,7 +37,10 @@ create table public.courses (
   id uuid primary key default gen_random_uuid(),
   title text not null,
   description text not null default '',
-  grade_level text not null check (grade_level in ('first_secondary', 'second_secondary', 'third_secondary')),
+  category text not null default 'programming' check (
+    category in ('programming', 'robotics', 'artificial_intelligence')
+  ),
+  grade_level text not null check (grade_level in ('beginner', 'intermediate', 'advanced')),
   cover_path text,
   price numeric(10, 2) not null default 0 check (price >= 0),
   status public.course_status not null default 'draft',
@@ -228,7 +231,7 @@ create table public.announcements (
   id uuid primary key default gen_random_uuid(),
   title text not null,
   body text not null,
-  grade_level text check (grade_level in ('first_secondary', 'second_secondary', 'third_secondary')),
+  grade_level text check (grade_level in ('beginner', 'intermediate', 'advanced')),
   target_profile_ids uuid[],
   is_published boolean not null default false,
   published_at timestamptz,
@@ -453,7 +456,7 @@ begin
   values (
     new.id,
     coalesce(nullif(metadata ->> 'parent_phone', ''), ''),
-    coalesce(nullif(metadata ->> 'grade_level', ''), 'first_secondary')
+    coalesce(nullif(metadata ->> 'grade_level', ''), 'beginner')
   );
   return new;
 end;
@@ -775,7 +778,7 @@ begin
   end if;
   if length(trim(target_title)) not between 3 and 120
     or length(trim(target_body)) not between 3 and 4000
-    or (target_grade_level is not null and target_grade_level not in ('first_secondary', 'second_secondary', 'third_secondary')) then
+    or (target_grade_level is not null and target_grade_level not in ('beginner', 'intermediate', 'advanced')) then
     raise exception 'Announcement details are invalid';
   end if;
 

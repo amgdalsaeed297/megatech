@@ -17,8 +17,8 @@ const signupSchema = z.object({
   phone: z.string().trim().min(8, "أدخل رقم هاتف صحيحًا."),
   parent_phone: z.string().trim().min(8, "أدخل رقم هاتف ولي الأمر."),
   grade_level: z.enum(
-    ["first_secondary", "second_secondary", "third_secondary"],
-    "اختر الصف الدراسي.",
+    ["beginner", "intermediate", "advanced"],
+    "اختر مستوى خبرتك.",
   ),
   consent: z.literal("on", "يجب الموافقة على سياسة الخصوصية."),
 });
@@ -60,6 +60,15 @@ export async function signup(
   });
 
   if (error) {
+    if (
+      error.code === "PGRST205" &&
+      error.message.includes("student_signup_requests")
+    ) {
+      return {
+        message:
+          "التسجيل غير مفعّل في قاعدة البيانات بعد. يجب تطبيق ترحيل 202611050005_manual_student_signup_requests.sql من Supabase SQL Editor.",
+      };
+    }
     if (error.code === "23505") {
       return { message: "يوجد طلب تسجيل غير مكتمل بهذا الرقم بالفعل. تواصل مع المدرّس عبر واتساب." };
     }

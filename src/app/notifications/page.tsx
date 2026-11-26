@@ -36,7 +36,7 @@ export default async function NotificationsPage() {
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>مساحة الطالب</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>مساحة الطالب</small></span>
         </Link>
         <div className="topbar-links"><Link href="/dashboard">لوحة الطالب</Link><LogoutButton /></div>
       </header>

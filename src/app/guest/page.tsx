@@ -2,24 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, CheckCircle2, Clock3, Eye, GraduationCap, Play } from "lucide-react";
 
-export const metadata: Metadata = { title: "معاينة حساب الطالب" };
+export const metadata: Metadata = { title: "معاينة حساب المتعلم" };
 
 const demoCourses = [
   {
-    title: "أساسيات الجبر",
-    grade: "الصف الأول الثانوي",
+    title: "أول خطواتك في البرمجة",
+    grade: "مستوى مبتدئ",
     lessons: [
-      { title: "مراجعة العمليات على الأعداد", duration: "12 دقيقة" },
-      { title: "تبسيط المقادير الجبرية", duration: "18 دقيقة" },
-      { title: "حل المعادلات الخطية", duration: "15 دقيقة" },
+      { title: "فكّر مثل المبرمج", duration: "12 دقيقة" },
+      { title: "اكتب أول برنامج تفاعلي", duration: "18 دقيقة" },
+      { title: "مشروع لعبة بسيطة", duration: "15 دقيقة" },
     ],
   },
   {
-    title: "مقدمة في الهندسة",
-    grade: "الصف الأول الثانوي",
+    title: "روبوتك الأول",
+    grade: "مستوى متوسط",
     lessons: [
-      { title: "الزوايا والعلاقات بينها", duration: "14 دقيقة" },
-      { title: "المثلثات وخصائصها", duration: "20 دقيقة" },
+      { title: "تعرّف على الحساسات", duration: "14 دقيقة" },
+      { title: "برمج حركة الروبوت", duration: "20 دقيقة" },
     ],
   },
 ];
@@ -30,7 +30,7 @@ export default function GuestPreviewPage() {
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>معاينة الطالب</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>معاينة الطالب</small></span>
         </Link>
         <div className="topbar-links">
           <Link href="/login">تسجيل الدخول</Link>
@@ -45,13 +45,13 @@ export default function GuestPreviewPage() {
         <div className="dashboard-welcome">
           <div>
             <h1>أهلاً بك، طالبنا الزائر</h1>
-            <p>استكشف شكل لوحة الطالب والدروس قبل إنشاء حسابك.</p>
+            <p>استكشف الدورات والمشاريع قبل إنشاء حسابك.</p>
           </div>
           <span className="status-pill"><CheckCircle2 size={14} /> حساب تجريبي</span>
         </div>
 
         <section className="dashboard-panel">
-          <h2>دوراتي التجريبية</h2>
+          <h2>دورات تجريبية</h2>
           <div className="course-grid">
             {demoCourses.map((course) => (
               <article className="course-card" key={course.title}>
@@ -76,7 +76,7 @@ export default function GuestPreviewPage() {
         </section>
 
         <div className="guest-demo-actions">
-          <Link className="button button-gold" href="/register">إنشاء حساب طالب</Link>
+          <Link className="button button-gold" href="/register">إنشاء حساب متعلم</Link>
           <Link className="button button-quiet" href="/">العودة إلى الرئيسية</Link>
         </div>
       </main>

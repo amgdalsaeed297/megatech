@@ -3,32 +3,33 @@ import Link from "next/link";
 import { BookOpen, GraduationCap } from "lucide-react";
 import { LogoutButton } from "@/app/components/logout-button";
 import { requireActiveStudent } from "@/lib/auth";
+import { normalizeCourseCategory, type CourseCategory } from "@/lib/courses";
+import { isMissingColumnError } from "@/lib/supabase/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "لوحة الطالب" };
 export const instant = false;
 
-type Enrollment = {
-  id: string;
-  status: "pending" | "active" | "revoked";
-  courses: {
-    id: string;
-    title: string;
-    description: string;
-    grade_level: string;
-  } | Array<{
-    id: string;
-    title: string;
-    description: string;
-    grade_level: string;
-  }> | null;
-};
-type AvailableCourse = {
+type CourseSummary = {
   id: string;
   title: string;
   description: string;
+  category: CourseCategory;
   grade_level: string;
 };
+type Enrollment = {
+  id: string;
+  status: "pending" | "active" | "revoked";
+  courses: CourseSummary | CourseSummary[] | null;
+};
+type EnrollmentCourseRow = Omit<CourseSummary, "category"> & { category?: string | null };
+type EnrollmentRow = {
+  id: string;
+  status: Enrollment["status"];
+  courses: EnrollmentCourseRow | EnrollmentCourseRow[] | null;
+};
+type AvailableCourse = CourseSummary;
+type AvailableCourseRow = Omit<AvailableCourse, "category"> & { category?: string | null };
 type StudentDetails = { grade_level: string };
 type Notification = {
   id: string;
@@ -39,9 +40,18 @@ type Notification = {
 };
 
 const gradeLabels: Record<string, string> = {
+  beginner: "مبتدئ",
+  intermediate: "متوسط",
+  advanced: "متقدم",
   first_secondary: "الصف الأول الثانوي",
   second_secondary: "الصف الثاني الثانوي",
   third_secondary: "الصف الثالث الثانوي",
+};
+
+const categoryLabels: Record<AvailableCourse["category"], string> = {
+  programming: "البرمجة",
+  robotics: "الروبوتات",
+  artificial_intelligence: "الذكاء الاصطناعي",
 };
 
 export default async function StudentDashboardPage() {
@@ -52,35 +62,79 @@ export default async function StudentDashboardPage() {
     .select("grade_level")
     .eq("profile_id", profile.id)
     .maybeSingle();
-  if (studentError) throw new Error(`تعذر تحميل الصف الدراسي: ${studentError.message}`);
-  if (!studentDetails) throw new Error("لم يتم العثور على الصف الدراسي لحساب الطالب.");
+  if (studentError) throw new Error(`تعذر تحميل مستوى التعلّم: ${studentError.message}`);
+  if (!studentDetails) throw new Error("لم يتم العثور على مستوى التعلّم لحساب المتعلم.");
   const gradeLevel = (studentDetails as StudentDetails).grade_level;
 
-  const [{ data: enrollmentRows, error: enrollmentError }, { data: notificationRows, error: notificationError }, { data: courseRows, error: coursesError }] = await Promise.all([
-    supabase
+  const getEnrollmentsWithCategory = () => supabase
+      .from("enrollments")
+      .select("id, status, courses!inner(id, title, description, category, grade_level)")
+      .eq("student_id", profile.id)
+      .eq("courses.grade_level", gradeLevel)
+      .order("enrolled_at", { ascending: false });
+  const getEnrollmentsWithoutCategory = () => supabase
       .from("enrollments")
       .select("id, status, courses!inner(id, title, description, grade_level)")
       .eq("student_id", profile.id)
       .eq("courses.grade_level", gradeLevel)
-      .order("enrolled_at", { ascending: false }),
+      .order("enrolled_at", { ascending: false });
+  const getAvailableCoursesWithCategory = () => supabase
+      .from("courses")
+      .select("id, title, description, category, grade_level")
+      .eq("grade_level", gradeLevel)
+      .eq("status", "published")
+      .eq("is_public", true)
+      .order("created_at", { ascending: false });
+  const getAvailableCoursesWithoutCategory = () => supabase
+      .from("courses")
+      .select("id, title, description, grade_level")
+      .eq("grade_level", gradeLevel)
+      .eq("status", "published")
+      .eq("is_public", true)
+      .order("created_at", { ascending: false });
+
+  const [initialEnrollmentResult, notificationResult, initialCoursesResult] = await Promise.all([
+    getEnrollmentsWithCategory(),
     supabase
       .from("notifications")
       .select("id, title, body, href, read_at")
       .eq("recipient_id", profile.id)
       .order("created_at", { ascending: false })
       .limit(5),
-    supabase
-      .from("courses")
-      .select("id, title, description, grade_level")
-      .eq("grade_level", gradeLevel)
-      .eq("status", "published")
-      .eq("is_public", true)
-      .order("created_at", { ascending: false }),
+    getAvailableCoursesWithCategory(),
   ]);
+  let enrollmentRows: EnrollmentRow[] | null = initialEnrollmentResult.data;
+  let enrollmentError = initialEnrollmentResult.error;
+  if (enrollmentError && isMissingColumnError(enrollmentError, "category")) {
+    const fallback = await getEnrollmentsWithoutCategory();
+    enrollmentRows = fallback.data;
+    enrollmentError = fallback.error;
+  }
+  let courseRows: AvailableCourseRow[] | null = initialCoursesResult.data;
+  let coursesError = initialCoursesResult.error;
+  if (coursesError && isMissingColumnError(coursesError, "category")) {
+    const fallback = await getAvailableCoursesWithoutCategory();
+    courseRows = fallback.data;
+    coursesError = fallback.error;
+  }
+  const { data: notificationRows, error: notificationError } = notificationResult;
   if (enrollmentError) throw new Error(`تعذر تحميل الدورات المسجل بها الطالب: ${enrollmentError.message}`);
   if (notificationError) throw new Error(`تعذر تحميل إشعارات الطالب: ${notificationError.message}`);
   if (coursesError) throw new Error(`تعذر تحميل الدورات المتاحة: ${coursesError.message}`);
-  const enrollments = (enrollmentRows ?? []) as Enrollment[];
+  const normalizeEnrollmentCourse = (
+    course: EnrollmentCourseRow,
+  ) => ({
+    ...course,
+    category: normalizeCourseCategory(course.category),
+  });
+  const enrollments = (enrollmentRows ?? []).map((enrollment) => {
+    const courses = Array.isArray(enrollment.courses)
+      ? enrollment.courses.map(normalizeEnrollmentCourse)
+      : enrollment.courses
+        ? normalizeEnrollmentCourse(enrollment.courses)
+        : null;
+    return { ...enrollment, courses };
+  });
   const activeEnrollments = enrollments.filter((enrollment) => enrollment.status === "active");
   const enrollmentStatusByCourse = new Map(
     enrollments.flatMap((enrollment) => {
@@ -88,7 +142,10 @@ export default async function StudentDashboardPage() {
       return course ? [[course.id, enrollment.status] as const] : [];
     }),
   );
-  const availableCourses = (courseRows ?? []) as AvailableCourse[];
+  const availableCourses: AvailableCourse[] = (courseRows ?? []).map((course) => ({
+    ...course,
+    category: normalizeCourseCategory(course.category),
+  }));
   const notifications = (notificationRows ?? []) as Notification[];
 
   return (
@@ -96,7 +153,7 @@ export default async function StudentDashboardPage() {
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>مساحة الطالب</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>مساحة الطالب</small></span>
         </Link>
         <div className="topbar-links">
           <Link href="/">الرئيسية</Link>
@@ -109,7 +166,7 @@ export default async function StudentDashboardPage() {
         <div className="dashboard-welcome">
           <div>
             <h1>أهلاً يا {profile.full_name}</h1>
-            <p>هذه مساحتك لمتابعة الدورات التي تم تفعيلها لحسابك.</p>
+            <p>مساحتك لمتابعة مساراتك ودوراتك التقنية.</p>
           </div>
           <span className="status-pill">حساب نشط</span>
         </div>
@@ -125,7 +182,7 @@ export default async function StudentDashboardPage() {
                     <h3><Link href={`/courses/${course.id}`}>{course.title}</Link></h3>
                     <p>{course.description || "لا يوجد وصف مضاف لهذه الدورة بعد."}</p>
                     <div className="course-meta">
-                      <span>{gradeLabels[course.grade_level] ?? "المرحلة الثانوية"}</span>
+                      <span>{categoryLabels[course.category] ?? "البرمجة"} · {gradeLabels[course.grade_level] ?? "مستوى تعلّم"}</span>
                       <span className="course-price">دورة مفعلة</span>
                     </div>
                   </article>
@@ -141,7 +198,7 @@ export default async function StudentDashboardPage() {
         <section className="dashboard-panel" id="available-courses">
           <h2>الدورات المتاحة للتسجيل</h2>
           <p className="auth-card-intro">
-            تظهر الدورات المنشورة والمخصصة لصفك الدراسي. تواصل مع الإدارة عبر واتساب للاشتراك.
+            تظهر الدورات المنشورة المناسبة لمستواك. تواصل مع الإدارة عبر واتساب للاشتراك.
           </p>
           {availableCourses.length ? (
             <div className="course-grid">
@@ -153,7 +210,7 @@ export default async function StudentDashboardPage() {
                     <h3>{course.title}</h3>
                     <p>{course.description || "تفاصيل الدورة متاحة من صفحة الدورة."}</p>
                     <div className="course-meta">
-                      <span>{gradeLabels[course.grade_level] ?? "المرحلة الثانوية"}</span>
+                      <span>{categoryLabels[course.category] ?? "البرمجة"} · {gradeLabels[course.grade_level] ?? "مستوى تعلّم"}</span>
                     </div>
                     {enrollmentStatus === "active" ? (
                       <Link className="button button-quiet" href={`/courses/${course.id}`}>افتح الدورة</Link>
@@ -176,7 +233,7 @@ export default async function StudentDashboardPage() {
             </div>
           ) : (
             <div className="dashboard-empty">
-              لا توجد دورات منشورة ومفتوحة لصفك حاليًا. تابع لوحة الطالب بعد نشر المدرّس دورة جديدة.
+              لا توجد دورات منشورة لمستواك حاليًا. تابع لوحة الطالب بعد نشر دورة جديدة.
             </div>
           )}
         </section>

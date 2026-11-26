@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { GraduationCap } from "lucide-react";
 import { WhatsAppIcon } from "@/app/components/whatsapp-contact";
+import { SiteBrand } from "@/app/components/site-brand";
 
 export function SiteFooter() {
   const whatsappNumber = (
@@ -12,21 +12,13 @@ export function SiteFooter() {
     <footer className="site-footer" dir="rtl">
       <div className="container footer-main">
         <div className="footer-brand">
-          <Link className="brand" href="/">
-            <span className="brand-mark">
-              <GraduationCap size={22} />
-            </span>
-            <span className="brand-copy">
-              <strong>الأستاذ أبو أنس</strong>
-              <small>الرياضيات ببساطة</small>
-            </span>
-          </Link>
-          <p>مساحة تعليمية تساعدك على بناء فهم واثق للرياضيات، خطوة بخطوة.</p>
+          <SiteBrand subtitle="برمجة • روبوتات • ذكاء اصطناعي" />
+          <p>تعلّم بالتجربة، وابنِ مشاريع تقنية حقيقية خطوة بخطوة.</p>
         </div>
         <div>
           <h3>روابط مهمة</h3>
-          <Link href="/#courses">الدورات</Link>
-          <Link href="/register">إنشاء حساب طالب</Link>
+          <Link href="/courses">الدورات</Link>
+          <Link href="/register">إنشاء حساب متعلم</Link>
           <Link href="/login">تسجيل الدخول</Link>
           <Link href="/privacy">سياسة الخصوصية</Link>
           <Link href="/terms">الشروط والأحكام</Link>
@@ -47,7 +39,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="container footer-bottom">
-        <span>© منصة الأستاذ أبو أنس</span>
+        <span>© MEGA TECH</span>
         <span>جميع الحقوق محفوظة</span>
       </div>
     </footer>

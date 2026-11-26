@@ -21,7 +21,7 @@ begin
   values (
     new.id,
     coalesce(nullif(metadata ->> 'parent_phone', ''), ''),
-    coalesce(nullif(metadata ->> 'grade_level', ''), 'first_secondary')
+    coalesce(nullif(metadata ->> 'grade_level', ''), 'beginner')
   );
   return new;
 end;

@@ -9,11 +9,11 @@ export const metadata: Metadata = {
     ? { metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL) }
     : {}),
   title: {
-    default: "منصة الأستاذ أبو أنس | الرياضيات",
-    template: "%s | منصة الأستاذ أبو أنس",
+    default: "MEGA TECH | تعلّم البرمجة والروبوتات",
+    template: "%s | MEGA TECH",
   },
-  description: "منصة تعليمية لمادة الرياضيات للمرحلة الثانوية.",
-  applicationName: "منصة الأستاذ أبو أنس",
+  description: "منصة عربية لتعلّم البرمجة والروبوتات والذكاء الاصطناعي عبر مشاريع عملية.",
+  applicationName: "MEGA TECH",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

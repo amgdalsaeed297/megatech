@@ -20,9 +20,9 @@ type Announcement = {
 };
 
 const grades: Record<string, string> = {
-  first_secondary: "الصف الأول الثانوي",
-  second_secondary: "الصف الثاني الثانوي",
-  third_secondary: "الصف الثالث الثانوي",
+  beginner: "مبتدئ",
+  intermediate: "متوسط",
+  advanced: "متقدم",
 };
 
 export default async function AdminAnnouncementsPage({
@@ -61,13 +61,13 @@ export default async function AdminAnnouncementsPage({
       <header className="dashboard-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark"><GraduationCap size={22} /></span>
-          <span className="brand-copy"><strong>الأستاذ أبو أنس</strong><small>لوحة المدرّس</small></span>
+          <span className="brand-copy"><strong>MEGA TECH</strong><small>مساحة المدرّس</small></span>
         </Link>
         <div className="topbar-links"><Link href="/admin">لوحة الإدارة</Link><LogoutButton /></div>
       </header>
       <main className="container dashboard-content">
         <div className="dashboard-welcome">
-          <div><h1>إرسال الإشعارات</h1><p>أرسل إشعارًا لكل الطلاب أو لصف دراسي أو لطالب محدد.</p></div>
+          <div><h1>إرسال الإشعارات</h1><p>أرسل إشعارًا لكل المتعلمين أو لمستوى محدد أو لمتعلم بعينه.</p></div>
         </div>
         {query.published === "1" && <p className="success-message" role="status">تم إرسال الإشعار إلى الطلاب المستهدفين.</p>}
         <section className="dashboard-panel new-course-panel">
@@ -79,12 +79,12 @@ export default async function AdminAnnouncementsPage({
               <span>إرسال إلى</span>
               <select name="audience" defaultValue="all">
                 <option value="all">جميع الطلاب النشطين</option>
-                <option value="grade">صف دراسي محدد</option>
+                <option value="grade">مستوى تعلّم محدد</option>
                 <option value="student">طالب محدد</option>
               </select>
             </label>
             <label className="form-field">
-              <span>الصف الدراسي (عند اختيار صف دراسي)</span>
+              <span>المستوى (عند اختيار مستوى محدد)</span>
               <select name="grade_level" defaultValue="">
                 <option value="">اختر الصف</option>
                 {Object.entries(grades).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
