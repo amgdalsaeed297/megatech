@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Play } from "lucide-react";
 import { markLessonComplete } from "@/app/actions/student";
+import { FullscreenVideoFrame } from "@/app/components/fullscreen-video-frame";
 import { LogoutButton } from "@/app/components/logout-button";
 import { StatusActionButton } from "@/app/components/status-action-button";
 import { getWhatsAppContactUrl, WhatsAppIcon } from "@/app/components/whatsapp-contact";
@@ -217,7 +218,10 @@ export default async function CourseLessonsPage({ params }: Props) {
                         {completed.has(lesson.id) && <span className="completed-mark"><CheckCircle2 size={17} /> مكتمل</span>}
                       </div>
                       {(lesson.videoUrl || lesson.videoEmbed) && (
-                        <div className={`lesson-video-frame${lesson.videoEmbed?.startsWith("https://drive.google.com/") ? " lesson-video-frame-drive" : ""}`}>
+                        <FullscreenVideoFrame
+                          className={lesson.videoEmbed?.startsWith("https://drive.google.com/") ? "lesson-video-frame-drive" : ""}
+                          showFullscreenButton={Boolean(lesson.videoEmbed)}
+                        >
                           {lesson.videoUrl && (
                             <video className="lesson-video" controls preload="metadata" controlsList="nodownload" src={lesson.videoUrl}>
                               متصفحك لا يدعم تشغيل الفيديو.
@@ -240,7 +244,7 @@ export default async function CourseLessonsPage({ params }: Props) {
                             <span>MEGA TECH · {student.full_name}</span>
                             <span>MEGA TECH · {student.full_name}</span>
                           </div>
-                        </div>
+                        </FullscreenVideoFrame>
                       )}
                       {lesson.attachments.length > 0 && (
                         <div className="lesson-attachments">
