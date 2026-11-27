@@ -2370,6 +2370,12 @@ a {
     padding: 18px;
   }
 
+  .lesson-video-frame {
+    width: calc(100% + 36px);
+    max-width: calc(100% + 36px);
+    margin-inline: -18px;
+  }
+
   .dashboard-welcome {
     align-items: flex-start;
     flex-direction: column;
