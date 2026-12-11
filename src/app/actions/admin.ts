@@ -81,6 +81,41 @@ const mcqQuestionSchema = z.object({
   points: z.coerce.number().min(0.25).max(100),
 });
 
+function egyptLocalDateTimeToIso(value: string) {
+  if (!value) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) {
+    throw new Error("صيغة موعد الاختبار غير صالحة.");
+  }
+
+  const [, year, month, day, hour, minute] = match.map(Number);
+  const localTimeAsUtc = Date.UTC(year, month - 1, day, hour, minute);
+  let utcTime = localTimeAsUtc;
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+
+  for (let iteration = 0; iteration < 3; iteration += 1) {
+    const parts = formatter.formatToParts(new Date(utcTime));
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const formattedTimeAsUtc = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day),
+      Number(values.hour),
+      Number(values.minute),
+    );
+    utcTime += localTimeAsUtc - formattedTimeAsUtc;
+  }
+  return new Date(utcTime).toISOString();
+}
+
 async function requireActiveSuperAdmin() {
   const actor = await getCurrentProfile();
   if (!actor) {
@@ -122,13 +157,8 @@ export async function createExam(formData: FormData) {
   if (courseError) throw new Error(`تعذر التحقق من الدورة: ${courseError.message}`);
   if (!course) throw new Error("الدورة المطلوبة غير موجودة.");
 
-  const toIso = (value: string) => {
-    if (!value) return null;
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date.toISOString();
-  };
-  const availableFrom = toIso(parsed.data.available_from);
-  const availableUntil = toIso(parsed.data.available_until);
+  const availableFrom = egyptLocalDateTimeToIso(parsed.data.available_from);
+  const availableUntil = egyptLocalDateTimeToIso(parsed.data.available_until);
   if (availableFrom && availableUntil && availableUntil <= availableFrom) {
     throw new Error("وقت انتهاء الاختبار يجب أن يأتي بعد وقت البداية.");
   }
