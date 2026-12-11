@@ -1448,6 +1448,40 @@ a {
   gap: 8px;
 }
 
+.exam-form {
+  display: grid;
+  gap: 16px;
+}
+
+.exam-question h2 {
+  margin-bottom: 4px;
+}
+
+.exam-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.exam-options label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: #fafbfd;
+  cursor: pointer;
+}
+
+.exam-options input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--gold);
+}
+
 .lesson-section-list {
   display: grid;
   gap: 16px;

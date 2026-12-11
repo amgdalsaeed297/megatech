@@ -38,6 +38,15 @@ type Notification = {
   href: string | null;
   read_at: string | null;
 };
+type ExamSummary = {
+  id: string;
+  course_id: string;
+  title: string;
+  description: string;
+  duration_minutes: number;
+  available_from: string | null;
+  available_until: string | null;
+};
 
 const gradeLabels: Record<string, string> = {
   beginner: "مبتدئ",
@@ -136,6 +145,23 @@ export default async function StudentDashboardPage() {
     return { ...enrollment, courses };
   });
   const activeEnrollments = enrollments.filter((enrollment) => enrollment.status === "active");
+  const activeCourseIds = activeEnrollments.flatMap((enrollment) => {
+    const course = Array.isArray(enrollment.courses) ? enrollment.courses[0] : enrollment.courses;
+    return course ? [course.id] : [];
+  });
+  const { data: examRows, error: examError } = activeCourseIds.length
+    ? await supabase
+        .from("exams")
+        .select("id, course_id, title, description, duration_minutes, available_from, available_until")
+        .in("course_id", activeCourseIds)
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+    : { data: [], error: null };
+  if (examError) throw new Error(`تعذر تحميل الاختبارات: ${examError.message}`);
+  const exams = ((examRows ?? []) as ExamSummary[]).filter((exam) =>
+    (!exam.available_from || new Date(exam.available_from).getTime() <= Date.now()) &&
+    (!exam.available_until || new Date(exam.available_until).getTime() >= Date.now()),
+  );
   const enrollmentStatusByCourse = new Map(
     enrollments.flatMap((enrollment) => {
       const course = Array.isArray(enrollment.courses) ? enrollment.courses[0] : enrollment.courses;
@@ -158,6 +184,7 @@ export default async function StudentDashboardPage() {
         <div className="topbar-links">
           <Link href="/">الرئيسية</Link>
           <Link href="/dashboard#available-courses">الدورات المتاحة</Link>
+          <Link href="/dashboard#exams">الاختبارات</Link>
           <Link href="/notifications">الإشعارات</Link>
           <LogoutButton />
         </div>
@@ -235,6 +262,27 @@ export default async function StudentDashboardPage() {
             <div className="dashboard-empty">
               لا توجد دورات منشورة لمستواك حاليًا. تابع لوحة الطالب بعد نشر دورة جديدة.
             </div>
+          )}
+        </section>
+        <section className="dashboard-panel" id="exams">
+          <h2>الاختبارات</h2>
+          {exams.length ? (
+            <div className="course-grid">
+              {exams.map((exam) => (
+                <article className="course-card" key={exam.id}>
+                  <span className="course-icon"><GraduationCap size={22} /></span>
+                  <h3>{exam.title}</h3>
+                  <p>{exam.description || "اختبار تفاعلي من اختيار من متعدد."}</p>
+                  <div className="course-meta">
+                    <span>{exam.duration_minutes} دقيقة</span>
+                    {exam.available_until && <span>{new Date(exam.available_until).toLocaleString("ar-EG")}</span>}
+                  </div>
+                  <Link className="button button-gold" href={`/exams/${exam.id}`}>بدء الاختبار</Link>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="dashboard-empty">لا توجد اختبارات متاحة حاليًا.</div>
           )}
         </section>
         <section className="dashboard-panel notifications-preview">

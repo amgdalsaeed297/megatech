@@ -207,6 +207,9 @@ export default async function AdminCoursesPage({
                   <Link className="course-manage-link" href={`/admin/courses/${course.id}/lessons`}>
                     إدارة أقسام ودروس الدورة
                   </Link>
+                  <Link className="course-manage-link" href={`/admin/courses/${course.id}/exams`}>
+                    إنشاء الاختبارات والأسئلة
+                  </Link>
                   <Link className="course-manage-link" href={`/admin/courses/${course.id}/students`}>
                     <Users size={14} /> إضافة طلاب للدورة
                   </Link>

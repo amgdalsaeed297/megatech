@@ -60,6 +60,27 @@ const lessonSchema = z.object({
   is_published: z.boolean(),
 });
 
+const examSchema = z.object({
+  course_id: z.uuid(),
+  title: z.string().trim().min(3, "عنوان الاختبار قصير جدًا.").max(160),
+  description: z.string().trim().max(4000),
+  duration_minutes: z.coerce.number().int().min(1).max(600),
+  available_from: z.string().trim().max(40).default(""),
+  available_until: z.string().trim().max(40).default(""),
+});
+
+const mcqQuestionSchema = z.object({
+  exam_id: z.uuid(),
+  course_id: z.uuid(),
+  prompt: z.string().trim().min(3, "نص السؤال قصير جدًا.").max(2000),
+  option_1: z.string().trim().min(1).max(500),
+  option_2: z.string().trim().min(1).max(500),
+  option_3: z.string().trim().min(1).max(500),
+  option_4: z.string().trim().min(1).max(500),
+  correct_option: z.enum(["1", "2", "3", "4"]),
+  points: z.coerce.number().min(0.25).max(100),
+});
+
 async function requireActiveSuperAdmin() {
   const actor = await getCurrentProfile();
   if (!actor) {
@@ -83,6 +104,141 @@ async function requireActiveCourseManager() {
     throw new Error("لا تملك صلاحية إدارة الدورات.");
   }
   return actor;
+}
+
+export async function createExam(formData: FormData) {
+  const parsed = examSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "بيانات الاختبار غير صالحة.");
+  }
+
+  const actor = await requireActiveCourseManager();
+  const supabase = await createSupabaseServerClient();
+  const { data: course, error: courseError } = await supabase
+    .from("courses")
+    .select("id")
+    .eq("id", parsed.data.course_id)
+    .maybeSingle();
+  if (courseError) throw new Error(`تعذر التحقق من الدورة: ${courseError.message}`);
+  if (!course) throw new Error("الدورة المطلوبة غير موجودة.");
+
+  const toIso = (value: string) => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  };
+  const availableFrom = toIso(parsed.data.available_from);
+  const availableUntil = toIso(parsed.data.available_until);
+  if (availableFrom && availableUntil && availableUntil <= availableFrom) {
+    throw new Error("وقت انتهاء الاختبار يجب أن يأتي بعد وقت البداية.");
+  }
+
+  const { data: exam, error } = await supabase
+    .from("exams")
+    .insert({
+      course_id: course.id,
+      title: parsed.data.title,
+      description: parsed.data.description,
+      duration_minutes: parsed.data.duration_minutes,
+      attempt_limit: 1,
+      randomize_questions: false,
+      questions_per_attempt: null,
+      available_from: availableFrom,
+      available_until: availableUntil,
+      results_visible: true,
+      is_published: true,
+      created_by: actor.id,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(`تعذر إنشاء الاختبار: ${error.message}`);
+
+  revalidatePath(`/admin/courses/${course.id}/exams`);
+  revalidatePath("/dashboard");
+  redirect(`/admin/courses/${course.id}/exams?created=${exam.id}`);
+}
+
+export async function addMcqQuestion(formData: FormData) {
+  const parsed = mcqQuestionSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "بيانات السؤال غير صالحة.");
+  }
+
+  await requireActiveCourseManager();
+  const supabase = await createSupabaseServerClient();
+  const { data: exam, error: examError } = await supabase
+    .from("exams")
+    .select("id")
+    .eq("id", parsed.data.exam_id)
+    .eq("course_id", parsed.data.course_id)
+    .maybeSingle();
+  if (examError) throw new Error(`تعذر التحقق من الاختبار: ${examError.message}`);
+  if (!exam) throw new Error("الاختبار المطلوب غير موجود في هذه الدورة.");
+
+  const { count, error: countError } = await supabase
+    .from("questions")
+    .select("id", { count: "exact", head: true })
+    .eq("exam_id", exam.id);
+  if (countError) throw new Error(`تعذر ترتيب السؤال: ${countError.message}`);
+
+  const options = [
+    { id: "1", text: parsed.data.option_1 },
+    { id: "2", text: parsed.data.option_2 },
+    { id: "3", text: parsed.data.option_3 },
+    { id: "4", text: parsed.data.option_4 },
+  ];
+  const { data: question, error: questionError } = await supabase
+    .from("questions")
+    .insert({
+      exam_id: exam.id,
+      question_type: "multiple_choice",
+      prompt: parsed.data.prompt,
+      options,
+      points: parsed.data.points,
+      position: count ?? 0,
+    })
+    .select("id")
+    .single();
+  if (questionError) throw new Error(`تعذر إضافة السؤال: ${questionError.message}`);
+
+  const { error: keyError } = await supabase
+    .from("question_keys")
+    .insert({
+      question_id: question.id,
+      correct_answer: parsed.data.correct_option,
+    });
+  if (keyError) throw new Error(`تم إضافة السؤال لكن تعذر حفظ الإجابة الصحيحة: ${keyError.message}`);
+
+  revalidatePath(`/admin/courses/${parsed.data.course_id}/exams`);
+  revalidatePath("/dashboard");
+  redirect(`/admin/courses/${parsed.data.course_id}/exams?created=${exam.id}&question=1`);
+}
+
+export async function deleteExam(formData: FormData) {
+  const parsed = z.object({
+    exam_id: z.uuid(),
+    course_id: z.uuid(),
+  }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    throw new Error("بيانات حذف الاختبار غير صالحة.");
+  }
+
+  await requireActiveCourseManager();
+  const supabase = await createSupabaseServerClient();
+  const { data: exam, error: examError } = await supabase
+    .from("exams")
+    .delete()
+    .eq("id", parsed.data.exam_id)
+    .eq("course_id", parsed.data.course_id)
+    .select("id")
+    .maybeSingle();
+  if (examError) throw new Error(`تعذر حذف الاختبار: ${examError.message}`);
+  if (!exam) throw new Error("الاختبار المطلوب غير موجود في هذه الدورة.");
+
+  revalidatePath(`/admin/courses/${parsed.data.course_id}/exams`);
+  revalidatePath("/dashboard");
+  revalidatePath(`/exams/${parsed.data.exam_id}`);
+  redirect(`/admin/courses/${parsed.data.course_id}/exams?deleted=1`);
 }
 
 export async function uploadCourseCover(formData: FormData) {
