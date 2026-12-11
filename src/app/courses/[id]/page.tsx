@@ -129,15 +129,24 @@ export default async function CourseLessonsPage({ params }: Props) {
   const completedCount = lessons.filter((lesson) => completed.has(lesson.id)).length;
   const progressPercent = totalLessons ? Math.round((completedCount / totalLessons) * 100) : 0;
 
-  const storagePaths = [
-    ...lessons.flatMap((lesson) => lesson.video_path && !lesson.video_path.startsWith("https://") ? [lesson.video_path] : []),
-    ...attachments.map((attachment) => attachment.storage_path),
-  ];
   const signedUrls = new Map<string, string>();
-  if (storagePaths.length) {
+  const signedGroups = [
+    {
+      paths: lessons.flatMap((lesson) =>
+        lesson.video_path && !lesson.video_path.startsWith("https://") ? [lesson.video_path] : [],
+      ),
+      expiresIn: 4 * 60 * 60,
+    },
+    {
+      paths: attachments.map((attachment) => attachment.storage_path),
+      expiresIn: 60 * 15,
+    },
+  ];
+  for (const { paths, expiresIn } of signedGroups) {
+    if (!paths.length) continue;
     const { data: signedFiles, error: signedFilesError } = await supabase.storage
       .from("course-materials")
-      .createSignedUrls(storagePaths, 60 * 15);
+      .createSignedUrls(paths, expiresIn);
     if (signedFilesError) {
       throw new Error(`تعذر إنشاء روابط آمنة لمحتوى الدورة: ${signedFilesError.message}`);
     }
@@ -219,11 +228,17 @@ export default async function CourseLessonsPage({ params }: Props) {
                       </div>
                       {(lesson.videoUrl || lesson.videoEmbed) && (
                         <FullscreenVideoFrame
-                          className={lesson.videoEmbed?.startsWith("https://drive.google.com/") ? "lesson-video-frame-drive" : ""}
+                          className={
+                            lesson.videoUrl
+                              ? "lesson-video-frame-file"
+                              : lesson.videoEmbed?.startsWith("https://drive.google.com/")
+                                ? "lesson-video-frame-drive"
+                                : ""
+                          }
                           showFullscreenButton={Boolean(lesson.videoEmbed)}
                         >
                           {lesson.videoUrl && (
-                            <video className="lesson-video" controls preload="metadata" controlsList="nodownload" src={lesson.videoUrl}>
+                            <video className="lesson-video" controls playsInline preload="metadata" controlsList="nodownload" src={lesson.videoUrl}>
                               متصفحك لا يدعم تشغيل الفيديو.
                             </video>
                           )}

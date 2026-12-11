@@ -116,10 +116,10 @@ export default async function AdminLessonsPage({ params, searchParams }: Props) 
               <textarea name="description" rows={3} maxLength={4000} />
             </label>
             <label className="form-field">
-              <span>رابط فيديو من YouTube أو Google Drive أو Vimeo</span>
+              <span>رابط فيديو خارجي (اختياري)</span>
               <input name="video_url" type="url" placeholder="https://drive.google.com/file/d/…/view" />
               <small className="muted-text">
-                YouTube: استخدم رابطًا غير مدرج مع السماح بالتضمين. Drive: شارك كرابط عارض وعطّل التنزيل والطباعة والنسخ.
+                YouTube أو Google Drive أو Vimeo. أدخل رابطًا أو ارفع ملف فيديو، وليس الاثنين معًا.
               </small>
             </label>
             <CourseFileUpload courseId={course.id} />
