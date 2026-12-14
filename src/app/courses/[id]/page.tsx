@@ -238,7 +238,7 @@ export default async function CourseLessonsPage({ params }: Props) {
                           showFullscreenButton={Boolean(lesson.videoUrl || lesson.videoEmbed)}
                         >
                           {lesson.videoUrl && (
-                            <video className="lesson-video" controls playsInline preload="metadata" controlsList="nodownload" src={lesson.videoUrl}>
+                            <video className="lesson-video" controls playsInline preload="metadata" src={lesson.videoUrl}>
                               متصفحك لا يدعم تشغيل الفيديو.
                             </video>
                           )}
@@ -253,12 +253,6 @@ export default async function CourseLessonsPage({ params }: Props) {
                               allowFullScreen
                             />
                           )}
-                          <div className="lesson-video-watermark" aria-hidden="true">
-                            <span>MEGA TECH · {student.full_name}</span>
-                            <span>MEGA TECH · {student.full_name}</span>
-                            <span>MEGA TECH · {student.full_name}</span>
-                            <span>MEGA TECH · {student.full_name}</span>
-                          </div>
                         </FullscreenVideoFrame>
                       )}
                       {lesson.attachments.length > 0 && (

@@ -17,9 +17,18 @@ export function SiteHeader() {
           <Link className="button button-quiet header-login" href="/login">تسجيل الدخول</Link>
           <Link className="button button-gold header-register" href="/register">أنشئ حسابك</Link>
         </div>
-        <Link className="mobile-menu" href="/#courses" aria-label="اذهب إلى الدورات">
-          <Menu size={23} />
-        </Link>
+        <details className="mobile-menu">
+          <summary aria-label="فتح قائمة التنقل">
+            <Menu size={23} />
+          </summary>
+          <nav aria-label="التنقل على الهاتف">
+            <Link href="/courses">الدورات</Link>
+            <Link href="/#features">مسارات التعلّم</Link>
+            <Link href="/#about">عن MEGA TECH</Link>
+            <Link href="/#contact">تواصل معنا</Link>
+            <Link href="/register">أنشئ حسابك</Link>
+          </nav>
+        </details>
       </div>
     </header>
   );
