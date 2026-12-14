@@ -51,7 +51,7 @@ const gradeLabels: Record<string, string> = {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string; rejected?: string; passwordChanged?: string; studentDeleted?: string }>;
+  searchParams: Promise<{ created?: string; rejected?: string; passwordChanged?: string; studentDeleted?: string; statusChanged?: string }>;
 }) {
   const query = await searchParams;
   const admin = await requireStaff();
@@ -131,6 +131,15 @@ export default async function AdminPage({
         )}
         {query.studentDeleted === "1" && (
           <p className="success-message" role="status">تم حذف حساب الطالب نهائيًا.</p>
+        )}
+        {query.statusChanged === "active" && (
+          <p className="success-message" role="status">تم تفعيل حساب الطالب ويمكنه تسجيل الدخول الآن.</p>
+        )}
+        {query.statusChanged === "suspended" && (
+          <p className="success-message" role="status">تم إيقاف حساب الطالب ومنع تسجيل الدخول مؤقتًا.</p>
+        )}
+        {query.statusChanged === "rejected" && (
+          <p className="success-message" role="status">تم رفض حساب الطالب ومنع تسجيل الدخول.</p>
         )}
         <section className="dashboard-panel">
           <h2>طلبات إنشاء حساب جديد ({signupRequests.length})</h2>

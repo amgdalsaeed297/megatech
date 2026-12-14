@@ -545,20 +545,44 @@ export async function changeStudentStatus(formData: FormData) {
 
   await requireActiveStudentReviewer();
 
-  const supabase = await createSupabaseServerClient();
-  const { data: student, error } = await supabase
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!serviceRoleKey || !supabaseUrl) {
+    throw new Error("إعداد إدارة الحسابات غير مكتمل. أضف SUPABASE_SERVICE_ROLE_KEY إلى متغيرات الخادم السرية.");
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: student, error: studentError } = await adminClient
     .from("profiles")
-    .update({ status: parsed.data.status })
+    .select("id")
     .eq("id", parsed.data.student_id)
     .eq("role", "student")
-    .select("id")
     .maybeSingle();
 
-  if (error) {
-    throw new Error(`تعذر تحديث حالة الطالب: ${error.message}`);
+  if (studentError) {
+    throw new Error(`تعذر التحقق من حساب الطالب: ${studentError.message}`);
   }
   if (!student) {
-    throw new Error("لم يتم العثور على حساب الطالب أو لا يمكن تحديث حالته.");
+    throw new Error("حساب الطالب غير موجود.");
+  }
+
+  const { error: authError } = await adminClient.auth.admin.updateUserById(
+    student.id,
+    { ban_duration: parsed.data.status === "active" ? "none" : "876000h" },
+  );
+  if (authError) {
+    throw new Error(`تعذر تحديث دخول حساب الطالب: ${authError.message}`);
+  }
+
+  const { error: profileError } = await adminClient
+    .from("profiles")
+    .update({ status: parsed.data.status })
+    .eq("id", student.id)
+    .eq("role", "student");
+  if (profileError) {
+    throw new Error(`تم تحديث دخول الطالب لكن تعذر تحديث حالته في المنصة: ${profileError.message}`);
   }
 
   const notificationText: Record<string, { title: string; body: string }> = {
@@ -575,16 +599,17 @@ export async function changeStudentStatus(formData: FormData) {
       body: "تعذر قبول طلب التسجيل. يرجى التواصل مع إدارة المنصة.",
     },
   };
-  const { error: notificationError } = await supabase.from("notifications").insert({
+  const { error: notificationError } = await adminClient.from("notifications").insert({
     recipient_id: student.id,
     ...notificationText[parsed.data.status],
   });
   if (notificationError) {
-    throw new Error(`تم تحديث الحالة لكن تعذر إرسال التنبيه الداخلي: ${notificationError.message}`);
+    console.error("تعذر إرسال التنبيه الداخلي بعد تحديث حالة الطالب:", notificationError.message);
   }
 
   revalidatePath("/admin");
   revalidatePath("/pending");
+  redirect(`/admin?statusChanged=${parsed.data.status}`);
 }
 
 export async function saveCourse(formData: FormData) {

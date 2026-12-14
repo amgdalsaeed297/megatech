@@ -235,7 +235,7 @@ export default async function CourseLessonsPage({ params }: Props) {
                                 ? "lesson-video-frame-drive"
                                 : ""
                           }
-                          showFullscreenButton={Boolean(lesson.videoEmbed)}
+                          showFullscreenButton={Boolean(lesson.videoUrl || lesson.videoEmbed)}
                         >
                           {lesson.videoUrl && (
                             <video className="lesson-video" controls playsInline preload="metadata" controlsList="nodownload" src={lesson.videoUrl}>
@@ -249,7 +249,7 @@ export default async function CourseLessonsPage({ params }: Props) {
                               title={lesson.title}
                               loading="lazy"
                               referrerPolicy="strict-origin-when-cross-origin"
-                              allow="encrypted-media; picture-in-picture; fullscreen"
+                              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                               allowFullScreen
                             />
                           )}

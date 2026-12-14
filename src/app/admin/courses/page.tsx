@@ -204,15 +204,17 @@ export default async function AdminCoursesPage({
                 <div>
                   <h2>{course.title}</h2>
                   <p>{categoryLabels[course.category] ?? "البرمجة"} · {gradeLabels[course.grade_level] ?? "مستوى تعلّم"} · {statusLabels[course.status]}</p>
+                <div className="course-action-links">
                   <Link className="course-manage-link" href={`/admin/courses/${course.id}/lessons`}>
-                    إدارة أقسام ودروس الدورة
+                    إدارة الدروس
                   </Link>
                   <Link className="course-manage-link" href={`/admin/courses/${course.id}/exams`}>
-                    إنشاء الاختبارات والأسئلة
+                    الاختبارات والنتائج
                   </Link>
                   <Link className="course-manage-link" href={`/admin/courses/${course.id}/students`}>
-                    <Users size={14} /> إضافة طلاب للدورة
+                    <Users size={14} /> إضافة طلاب
                   </Link>
+                </div>
                 </div>
                 <span className="course-icon"><BookOpen size={20} /></span>
               </div>

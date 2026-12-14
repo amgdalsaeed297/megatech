@@ -20,11 +20,25 @@ export function FullscreenVideoFrame({
 
   useEffect(() => {
     const updateFullscreenState = () => {
-      setIsFullscreen(document.fullscreenElement === frameRef.current);
+      const frame = frameRef.current;
+      const fullscreen =
+        document.fullscreenElement === frame ||
+        (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement === frame;
+      setIsFullscreen(fullscreen);
+      if (!fullscreen) {
+        const orientation = screen.orientation as ScreenOrientation & {
+          unlock?: () => void;
+        };
+        orientation.unlock?.();
+      }
     };
 
     document.addEventListener("fullscreenchange", updateFullscreenState);
-    return () => document.removeEventListener("fullscreenchange", updateFullscreenState);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenState);
+    return () => {
+      document.removeEventListener("fullscreenchange", updateFullscreenState);
+      document.removeEventListener("webkitfullscreenchange", updateFullscreenState);
+    };
   }, []);
 
   const toggleFullscreen = async () => {
@@ -33,13 +47,37 @@ export function FullscreenVideoFrame({
 
     setFullscreenError(false);
     try {
-      if (document.fullscreenElement === frame) {
-        await document.exitFullscreen();
-      } else if (frame.requestFullscreen) {
-        await frame.requestFullscreen();
-      } else {
-        setFullscreenError(true);
+      if (document.fullscreenElement === frame ||
+        (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement === frame) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else {
+          const webkitDocument = document as Document & { webkitExitFullscreen?: () => Promise<void> };
+          await webkitDocument.webkitExitFullscreen?.();
+        }
+        return;
       }
+
+      const video = frame.querySelector("video") as (HTMLVideoElement & {
+        webkitEnterFullscreen?: () => void;
+      }) | null;
+      if (video?.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
+        return;
+      }
+      if (frame.requestFullscreen) {
+        await frame.requestFullscreen();
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (orientation: "landscape" | "portrait") => Promise<void>;
+        };
+        try {
+          await orientation.lock?.("landscape");
+        } catch {
+          // Orientation lock is optional and not supported by every mobile browser.
+        }
+        return;
+      }
+      setFullscreenError(true);
     } catch {
       setFullscreenError(true);
     }

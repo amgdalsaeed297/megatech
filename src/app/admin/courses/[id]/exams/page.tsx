@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ClipboardCheck, GraduationCap, Plus } from "lucide-react";
+import { ArrowRight, ClipboardCheck, GraduationCap, Plus, Users } from "lucide-react";
 import { addMcqQuestion, createExam, deleteExam } from "@/app/actions/admin";
 import { DeleteExamButton } from "@/app/components/delete-exam-button";
 import { LogoutButton } from "@/app/components/logout-button";
@@ -27,6 +27,33 @@ type Question = {
   options: Array<{ id: string; text: string }>;
   points: number;
   position: number;
+};
+
+type ExamAttempt = {
+  id: string;
+  student_id: string;
+  status: "in_progress" | "submitted" | "expired";
+  started_at: string;
+  submitted_at: string | null;
+};
+
+type StudentProfile = {
+  id: string;
+  full_name: string;
+  phone: string;
+};
+
+type ExamResult = {
+  attempt_id: string;
+  score: number;
+};
+
+type StudentAnswer = {
+  id: string;
+  attempt_id: string;
+  question_id: string;
+  answer: unknown;
+  answer_grades: Array<{ auto_score: number; manual_score: number | null }> | null;
 };
 
 export default async function CourseExamsPage({
@@ -67,14 +94,75 @@ export default async function CourseExamsPage({
   const selectedExam = query.created ? exams.find((exam) => exam.id === query.created) : exams[0];
 
   let questions: Question[] = [];
+  let answerKeys = new Map<string, string>();
+  let attempts: ExamAttempt[] = [];
+  let attemptResults = new Map<string, ExamResult>();
+  let studentProfiles = new Map<string, StudentProfile>();
+  let answersByAttempt = new Map<string, StudentAnswer[]>();
+
   if (selectedExam) {
-    const { data: questionRows, error: questionError } = await supabase
-      .from("questions")
-      .select("id, prompt, options, points, position")
-      .eq("exam_id", selectedExam.id)
-      .order("position");
+    const [questionResult, attemptResult] = await Promise.all([
+      supabase
+        .from("questions")
+        .select("id, prompt, options, points, position")
+        .eq("exam_id", selectedExam.id)
+        .order("position"),
+      supabase
+        .from("exam_attempts")
+        .select("id, student_id, status, started_at, submitted_at")
+        .eq("exam_id", selectedExam.id)
+        .order("started_at", { ascending: false }),
+    ]);
+    const { data: questionRows, error: questionError } = questionResult;
     if (questionError) throw new Error(`تعذر تحميل أسئلة الاختبار: ${questionError.message}`);
     questions = (questionRows ?? []) as Question[];
+    if (attemptResult.error) throw new Error(`تعذر تحميل محاولات الطلاب: ${attemptResult.error.message}`);
+    attempts = (attemptResult.data ?? []) as ExamAttempt[];
+
+    const questionIds = questions.map((question) => question.id);
+    if (questionIds.length) {
+      const { data: keyRows, error: keyError } = await supabase
+        .from("question_keys")
+        .select("question_id, correct_answer")
+        .in("question_id", questionIds);
+      if (keyError) throw new Error(`تعذر تحميل إجابات الاختبار: ${keyError.message}`);
+      answerKeys = new Map(
+        ((keyRows ?? []) as Array<{ question_id: string; correct_answer: unknown }>).map((key) => [
+          key.question_id,
+          String(key.correct_answer),
+        ]),
+      );
+    }
+
+    const attemptIds = attempts.map((attempt) => attempt.id);
+    if (attemptIds.length) {
+      const [{ data: resultRows, error: resultError }, { data: answerRows, error: answerError }, { data: profileRows, error: profileError }] =
+        await Promise.all([
+          supabase.from("exam_results").select("attempt_id, score").in("attempt_id", attemptIds),
+          supabase
+            .from("answers")
+            .select("id, attempt_id, question_id, answer, answer_grades(auto_score, manual_score)")
+            .in("attempt_id", attemptIds),
+          supabase
+            .from("profiles")
+            .select("id, full_name, phone")
+            .in("id", Array.from(new Set(attempts.map((attempt) => attempt.student_id)))),
+        ]);
+      if (resultError) throw new Error(`تعذر تحميل نتائج الامتحان: ${resultError.message}`);
+      if (answerError) throw new Error(`تعذر تحميل إجابات الطلاب: ${answerError.message}`);
+      if (profileError) throw new Error(`تعذر تحميل بيانات الطلاب: ${profileError.message}`);
+      attemptResults = new Map(
+        ((resultRows ?? []) as ExamResult[]).map((result) => [result.attempt_id, result]),
+      );
+      studentProfiles = new Map(
+        ((profileRows ?? []) as StudentProfile[]).map((profile) => [profile.id, profile]),
+      );
+      for (const answer of (answerRows ?? []) as StudentAnswer[]) {
+        const list = answersByAttempt.get(answer.attempt_id) ?? [];
+        list.push(answer);
+        answersByAttempt.set(answer.attempt_id, list);
+      }
+    }
   }
 
   return (
@@ -170,6 +258,97 @@ export default async function CourseExamsPage({
               </div>
               <StatusActionButton className="button button-gold">إضافة السؤال</StatusActionButton>
             </form>
+          </section>
+        )}
+
+        {selectedExam && (
+          <section className="dashboard-panel exam-results-panel">
+            <div className="course-admin-heading">
+              <div>
+                <h2><Users size={18} /> نتائج طلاب الامتحان</h2>
+                <p className="muted-text">الدرجات وتوقيت التسليم وإجابات كل طالب.</p>
+              </div>
+              <span className="status-pill">{attempts.length} محاولة</span>
+            </div>
+            {attempts.length ? (
+              <div className="exam-results-list">
+                {attempts.map((attempt) => {
+                  const profile = studentProfiles.get(attempt.student_id);
+                  const result = attemptResults.get(attempt.id);
+                  const attemptAnswers = answersByAttempt.get(attempt.id) ?? [];
+                  const answersByQuestion = new Map(attemptAnswers.map((answer) => [answer.question_id, answer]));
+                  const automaticDeadline = new Date(
+                    new Date(attempt.started_at).getTime() + selectedExam.duration_minutes * 60 * 1000,
+                  );
+                  const examDeadline = selectedExam.available_until
+                    ? new Date(selectedExam.available_until)
+                    : automaticDeadline;
+                  const endTime = attempt.submitted_at
+                    ? new Date(attempt.submitted_at)
+                    : automaticDeadline.getTime() < examDeadline.getTime()
+                      ? automaticDeadline
+                      : examDeadline;
+                  const total = questions.reduce((sum, question) => sum + Number(question.points), 0);
+
+                  return (
+                    <article className="exam-result-card" key={attempt.id}>
+                      <div className="exam-result-summary">
+                        <div>
+                          <strong>{profile?.full_name ?? "طالب غير معروف"}</strong>
+                          {profile?.phone && <span dir="ltr">{profile.phone}</span>}
+                        </div>
+                        <div className="exam-result-metrics">
+                          <span className={`status-pill ${attempt.status === "submitted" ? "status-active" : ""}`}>
+                            {attempt.status === "submitted" ? "تم التسليم" : "قيد التنفيذ"}
+                          </span>
+                          <strong>{result?.score ?? "—"} / {total}</strong>
+                        </div>
+                      </div>
+                      <div className="exam-result-timing">
+                        <span>بدأ: {new Date(attempt.started_at).toLocaleString("ar-EG")}</span>
+                        <span>
+                          {attempt.status === "submitted" ? "انتهى وتسليم: " : "موعد الانتهاء: "}
+                          {endTime.toLocaleString("ar-EG")}
+                        </span>
+                      </div>
+                      {attemptAnswers.length ? (
+                        <details className="exam-answer-details">
+                          <summary>عرض إجابات الطالب</summary>
+                          <div className="exam-answer-list">
+                            {questions.map((question, index) => {
+                              const answer = answersByQuestion.get(question.id);
+                              const chosenId = answer ? String(answer.answer) : "";
+                              const chosenOption = question.options.find((option) => option.id === chosenId);
+                              const correctId = answerKeys.get(question.id);
+                              const isCorrect = chosenId !== "" && chosenId === correctId;
+                              const grade = answer?.answer_grades?.[0];
+                              const score = grade
+                                ? (grade.manual_score ?? grade.auto_score)
+                                : 0;
+
+                              return (
+                                <div className={`exam-answer-row ${isCorrect ? "correct" : "incorrect"}`} key={question.id}>
+                                  <div>
+                                    <strong>{index + 1}. {question.prompt}</strong>
+                                    <p>إجابة الطالب: <b>{chosenOption?.text ?? "لم تُجب"}</b></p>
+                                    <small>الإجابة الصحيحة: {question.options.find((option) => option.id === correctId)?.text ?? "—"}</small>
+                                  </div>
+                                  <span className="status-pill">{score} / {question.points}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </details>
+                      ) : (
+                        <p className="muted-text">لا توجد إجابات مسجلة لهذه المحاولة.</p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="dashboard-empty">لم يبدأ أي طالب الامتحان بعد.</div>
+            )}
           </section>
         )}
 

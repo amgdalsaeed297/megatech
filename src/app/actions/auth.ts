@@ -126,29 +126,26 @@ export async function login(
   }
   if (signInResult.error) {
     const errorCode = signInResult.error.code;
+    const errorMessage = signInResult.error.message?.toLowerCase() ?? "";
     console.error("Supabase sign-in failed:", {
       code: errorCode,
       status: signInResult.error.status,
       message: signInResult.error.message,
     });
 
-    const message = errorCode === "email_not_confirmed"
-      ? "البريد الإلكتروني غير مؤكد في Supabase. يجب على إدارة المنصة تأكيد البريد ثم إعادة المحاولة."
-      : errorCode === "phone_not_confirmed"
-        ? "رقم الهاتف غير مؤكد في Supabase. يجب على إدارة المنصة تأكيد الرقم ثم إعادة المحاولة."
+    const message = errorCode === "invalid_credentials"
+      || errorCode === "user_not_found"
+      || errorMessage.includes("invalid login credentials")
+      || errorMessage.includes("invalid credentials")
+      || errorMessage.includes("wrong password")
+      ? "رقم الهاتف أو البريد الإلكتروني أو كلمة المرور غير صحيحة."
+      : errorCode === "email_not_confirmed" || errorCode === "phone_not_confirmed"
+        ? "الحساب موجود لكنه لم يكتمل تفعيله بعد. تواصل مع إدارة المنصة."
         : errorCode === "user_banned"
-          ? "هذا الحساب موقوف في خدمة تسجيل الدخول. تواصل مع إدارة المنصة."
+          ? "تم إيقاف هذا الحساب. تواصل مع إدارة المنصة للتفعيل."
           : errorCode === "over_request_rate_limit"
             ? "محاولات تسجيل الدخول كثيرة. انتظر قليلًا ثم حاول مرة أخرى."
-            : errorCode === "email_provider_disabled"
-              ? "تسجيل الدخول بالبريد معطل في إعدادات Supabase. تواصل مع إدارة المنصة."
-              : errorCode === "phone_provider_disabled"
-                ? "تسجيل الدخول برقم الهاتف معطل في إعدادات Supabase. تواصل مع إدارة المنصة."
-                : errorCode === "invalid_credentials" || errorCode === "user_not_found"
-                  ? "لم يقبل Supabase بيانات الدخول. تأكد أن حساب المدرّس أُنشئ في مشروع Supabase نفسه، وأن البريد وكلمة المرور صحيحان."
-                    : signInResult.error.status === undefined
-                      ? "تعذر الوصول إلى Supabase. تحقق من اتصال الإنترنت ومن NEXT_PUBLIC_SUPABASE_URL ومفتاح Supabase في .env.local، وأنهما من المشروع نفسه، ثم أعد تشغيل التطبيق."
-                      : `رفضت خدمة تسجيل الدخول الطلب (HTTP ${signInResult.error.status}${errorCode ? `، الرمز ${errorCode}` : ""}). راجع سجل الخادم للحصول على تفاصيل الخطأ.`;
+            : "تعذر تسجيل الدخول حاليًا. تأكد من البيانات وحاول مرة أخرى.";
 
     return { message };
   }
