@@ -438,14 +438,34 @@ export async function rejectStudentSignupRequest(formData: FormData) {
     throw new Error("طلب رفض التسجيل غير صالح.");
   }
 
-  await requireActiveStudentReviewer();
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("reject_student_signup_request", {
-    target_request_id: parsed.data,
+  const actor = await requireActiveStudentReviewer();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!serviceRoleKey || !supabaseUrl) {
+    throw new Error("إعداد رفض طلبات التسجيل غير مكتمل. أضف SUPABASE_SERVICE_ROLE_KEY إلى متغيرات الخادم السرية.");
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  const { data: rejectedRequest, error } = await adminClient
+    .from("student_signup_requests")
+    .update({
+      status: "rejected",
+      reviewed_at: new Date().toISOString(),
+      reviewed_by: actor.id,
+    })
+    .eq("id", parsed.data)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     throw new Error(`تعذر رفض طلب التسجيل: ${error.message}`);
+  }
+  if (!rejectedRequest) {
+    throw new Error("طلب التسجيل غير موجود أو تمت مراجعتُه مسبقًا.");
   }
 
   revalidatePath("/admin");

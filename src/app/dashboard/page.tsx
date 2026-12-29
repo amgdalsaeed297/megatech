@@ -6,6 +6,7 @@ import { requireActiveStudent } from "@/lib/auth";
 import { normalizeCourseCategory, type CourseCategory } from "@/lib/courses";
 import { isMissingColumnError } from "@/lib/supabase/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "لوحة الطالب" };
 export const instant = false;
@@ -158,9 +159,10 @@ export default async function StudentDashboardPage() {
         .order("created_at", { ascending: false })
     : { data: [], error: null };
   if (examError) throw new Error(`تعذر تحميل الاختبارات: ${examError.message}`);
+  const now = getServerTime();
   const exams = ((examRows ?? []) as ExamSummary[]).filter((exam) =>
-    (!exam.available_from || new Date(exam.available_from).getTime() <= Date.now()) &&
-    (!exam.available_until || new Date(exam.available_until).getTime() >= Date.now()),
+    (!exam.available_from || new Date(exam.available_from).getTime() <= now) &&
+    (!exam.available_until || new Date(exam.available_until).getTime() >= now),
   );
   const enrollmentStatusByCourse = new Map(
     enrollments.flatMap((enrollment) => {

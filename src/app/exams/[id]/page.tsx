@@ -7,6 +7,7 @@ import { LogoutButton } from "@/app/components/logout-button";
 import { StatusActionButton } from "@/app/components/status-action-button";
 import { requireActiveStudent } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "الاختبار" };
 export const instant = false;
@@ -56,7 +57,7 @@ export default async function ExamPage({
     );
   }
   const typedExam = exam as Exam;
-  const now = Date.now();
+  const now = getServerTime();
   if (typedExam.available_from && new Date(typedExam.available_from).getTime() > now) {
     return (
       <main className="status-page" dir="rtl"><section className="status-card"><h1>الاختبار لم يبدأ بعد</h1><Link className="button button-quiet" href="/dashboard">العودة للوحة الطالب</Link></section></main>
@@ -144,7 +145,7 @@ export default async function ExamPage({
     new Date(attempt.started_at).getTime() + typedExam.duration_minutes * 60 * 1000,
     typedExam.available_until ? new Date(typedExam.available_until).getTime() : Number.MAX_SAFE_INTEGER,
   );
-  const remainingSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  const remainingSeconds = Math.max(0, Math.ceil((deadline - getServerTime()) / 1000));
 
   return (
     <div className="dashboard-shell" dir="rtl">

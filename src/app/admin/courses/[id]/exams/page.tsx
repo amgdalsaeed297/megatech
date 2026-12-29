@@ -98,7 +98,7 @@ export default async function CourseExamsPage({
   let attempts: ExamAttempt[] = [];
   let attemptResults = new Map<string, ExamResult>();
   let studentProfiles = new Map<string, StudentProfile>();
-  let answersByAttempt = new Map<string, StudentAnswer[]>();
+  const answersByAttempt = new Map<string, StudentAnswer[]>();
 
   if (selectedExam) {
     const [questionResult, attemptResult] = await Promise.all([
