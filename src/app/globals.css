@@ -1670,6 +1670,7 @@ a {
 
 .lesson-card {
   display: grid;
+  min-width: 0;
   gap: 12px;
   border-top: 1px solid var(--line);
   padding: 19px 0;
@@ -1719,10 +1720,16 @@ a {
   isolation: isolate;
   overflow: hidden;
   width: min(100%, 1066px);
+  min-width: 0;
   aspect-ratio: 16 / 9;
   margin-inline: auto;
   border-radius: 13px;
   background: #0c1525;
+}
+
+.lesson-video-frame .lesson-embed {
+  position: absolute;
+  inset: 0;
 }
 
 .lesson-video-frame-file {

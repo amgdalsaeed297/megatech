@@ -26,10 +26,10 @@ export function FullscreenVideoFrame({
         (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement === frame;
       setIsFullscreen(fullscreen);
       if (!fullscreen) {
-        const orientation = screen.orientation as ScreenOrientation & {
+        const orientation = screen.orientation as (ScreenOrientation & {
           unlock?: () => void;
-        };
-        orientation.unlock?.();
+        }) | undefined;
+        orientation?.unlock?.();
       }
     };
 
@@ -71,10 +71,17 @@ export function FullscreenVideoFrame({
           lock?: (orientation: "landscape" | "portrait") => Promise<void>;
         };
         try {
-          await orientation.lock?.("landscape");
+          await orientation?.lock?.("landscape");
         } catch {
           // Orientation lock is optional and not supported by every mobile browser.
         }
+        return;
+      }
+      const webkitFrame = frame as HTMLDivElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
+      if (webkitFrame.webkitRequestFullscreen) {
+        await webkitFrame.webkitRequestFullscreen();
         return;
       }
       setFullscreenError(true);
