@@ -51,29 +51,56 @@ export async function signup(
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("student_signup_requests").insert({
-    full_name: parsed.data.full_name,
-    phone,
-    parent_phone: parentPhone,
-    grade_level: parsed.data.grade_level,
-  });
+  let supabase;
+  try {
+    supabase = await createSupabaseServerClient();
+  } catch (error) {
+    console.error("Could not create Supabase signup client:", error);
+    return {
+      message: "تعذر الاتصال بخدمة التسجيل حاليًا. حاول مرة أخرى أو تواصل مع إدارة المنصة.",
+    };
+  }
 
-  if (error) {
+  let insertError;
+  try {
+    const { error } = await supabase.from("student_signup_requests").insert({
+      full_name: parsed.data.full_name,
+      phone,
+      parent_phone: parentPhone,
+      grade_level: parsed.data.grade_level,
+    });
+    insertError = error;
+  } catch (error) {
+    console.error("Unexpected signup request failure:", error);
+    return {
+      message: "تعذر إرسال طلب التسجيل حاليًا. حاول مرة أخرى.",
+    };
+  }
+
+  if (insertError) {
+    console.error("Supabase signup request failed:", {
+      code: insertError.code,
+      message: insertError.message,
+    });
     if (
-      error.code === "PGRST205" &&
-      error.message.includes("student_signup_requests")
+      insertError.code === "PGRST205" &&
+      insertError.message.includes("student_signup_requests")
     ) {
       return {
         message:
           "التسجيل غير مفعّل في قاعدة البيانات بعد. يجب تطبيق ترحيل 202611050005_manual_student_signup_requests.sql من Supabase SQL Editor.",
       };
     }
-    if (error.code === "23505") {
+    if (insertError.code === "23505") {
       return { message: "يوجد طلب تسجيل غير مكتمل بهذا الرقم بالفعل. تواصل مع المدرّس عبر واتساب." };
     }
+    if (insertError.code === "42501") {
+      return {
+        message: "تم إيقاف التسجيل مؤقتًا بسبب إعداد صلاحيات قاعدة البيانات. تواصل مع إدارة المنصة.",
+      };
+    }
     return {
-      message: `تعذر إرسال طلب التسجيل: ${error.message}`,
+      message: "تعذر إرسال طلب التسجيل حاليًا. حاول مرة أخرى.",
     };
   }
   redirect("/pending?submitted=1");
